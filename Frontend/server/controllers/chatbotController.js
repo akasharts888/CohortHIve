@@ -21,12 +21,12 @@ const startSession = async (req, res) => {
 
 const handleTopicIntro = async (req, res) => {
   const { message } = req.body;
-  console.log("user topic : ",message)
+  console.log("user topic : ", message)
   try {
     const response = await axios.post('http://localhost:5813/course-intro', {
-        "user_input":message,
+      "user_input": message,
     });
-    console.log("generated intro is ::",response.data.response);
+    console.log("generated intro is ::", response.data.response);
     res.status(200).json({ reply: response.data.response });
   } catch (error) {
     console.error('Error forwarding to Python:', error.message);
@@ -35,28 +35,28 @@ const handleTopicIntro = async (req, res) => {
 };
 
 const handleFollowUp = async (req, res) => {
-    const userId = req.user.id;
-    const { message ,session_id,file_id} = req.body;
-    console.log("user message : ",message,session_id,userId,file_id)
-    try {
-      const response = await axios.post('http://localhost:5813/ask',{ 
-        "user_input": message,
-        "user_id":userId,
-        "session_id":session_id,
-        "file_id":file_id
-      });
-      console.log(response)
-      const reply = response.data?.response || "⚠️ No reply from model.";
-      res.status(200).json({ reply });
-    } catch (error) {
-      console.error('Error at /ask:', error.message);
-      res.status(500).json({ reply: "⚠️ Failed to get an answer." });
-    }
+  const userId = req.user.id;
+  const { message, session_id, file_id } = req.body;
+  console.log("user message : ", message, session_id, userId, file_id)
+  try {
+    const response = await axios.post('http://localhost:5813/ask', {
+      "user_input": message,
+      "user_id": userId,
+      "session_id": session_id,
+      "file_id": file_id
+    });
+    console.log(response)
+    const reply = response.data?.response || "⚠️ No reply from model.";
+    res.status(200).json({ reply });
+  } catch (error) {
+    console.error('Error at /ask:', error.message);
+    res.status(500).json({ reply: "⚠️ Failed to get an answer." });
+  }
 };
 
-const SuggestQuery = async (req,res) => {
-  const { botMsg,userMsg } = req.body;
-  console.log("Get call for suggest ::",botMsg.text);
+const SuggestQuery = async (req, res) => {
+  const { botMsg, userMsg } = req.body;
+  console.log("Get call for suggest ::", botMsg.text);
 
   if (!botMsg) {
     return res.status(400).json({ error: 'Missing reply content' });
@@ -69,7 +69,7 @@ const SuggestQuery = async (req,res) => {
     });
 
     const suggestions = pythonResponse.data.response || [];
-    console.log("suggestions are ::",suggestions);
+    console.log("suggestions are ::", suggestions);
     res.json({ suggestions: suggestions.slice(0, 5) });
 
   } catch (error) {
@@ -78,15 +78,15 @@ const SuggestQuery = async (req,res) => {
   }
 }
 
-const LiveVoiceChat = async (req,res) => {
+const LiveVoiceChat = async (req, res) => {
   const userId = req.user.id;
-  const { input ,session_id} = req.body; 
-  console.log("UserInput :: ",input)
+  const { input, session_id } = req.body;
+  console.log("UserInput :: ", input)
   try {
     const response = await axios.post('http://localhost:5813/ask-voice', {
       user_input: input,
-      user_id:userId,
-      session_id:sess
+      user_id: userId,
+      session_id: session_id
     });
 
     res.json({
@@ -102,39 +102,39 @@ const LiveVoiceChat = async (req,res) => {
 
 const NewTopic = async (req, res) => {
   const userId = req.user.id;
-  const Course = await CourseProgress.findOne({user_id:userId});
+  const Course = await CourseProgress.findOne({ user_id: userId });
   const today = new Date().toISOString().split("T")[0];
   let course_name, topic_names;
   if (Course) {
     course_name = Course.course_name;
     topic_names = Course.topic_history.map(topic => topic.topic_name);
-    
+
     const alreadyHasTodayTopic = Course.topic_history.some(t => {
       const topicDate = new Date(t.date).toISOString().split("T")[0];
       return topicDate === today;
     });
-    
+
     if (alreadyHasTodayTopic) {
       console.log("Topic already provided for today. Skipping Python call.");
       const todayTopic = Course.topic_history.find(
         (t) => new Date(t.date).toISOString().split("T")[0] === today
       );
-      
+
       const friendlyResponse = `
         Welcome back, dear student! 🌟 It looks like you've already explored "${todayTopic.topic_name}" today. 
         Why not take a moment to review it or try some practice exercises to solidify your understanding? 
         If you're eager for more, come back tomorrow for a fresh topic in ${course_name}! Keep shining! ✨
       `;
 
-      return res.json({ response: friendlyResponse }); 
+      return res.json({ response: friendlyResponse });
     }
   } else {
-    console.log("user_id",userId);
+    console.log("user_id", userId);
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    course_name = user.course; 
+    course_name = user.course;
     topic_names = [];
   }
 
@@ -145,17 +145,17 @@ const NewTopic = async (req, res) => {
   try {
     const response = await axios.post('http://localhost:5813/learn', {
       "course_name": course_name,
-      "topic_names":topic_names
+      "topic_names": topic_names
     })
-    
+
     const Topic_name = response.data.Topic_name
     const explanation = response.data.content
 
     if (Course) {
       await CourseProgress.updateOne(
         { _id: Course._id },
-        { 
-          $push: { 
+        {
+          $push: {
             topic_history: {
               topic_name: Topic_name,
               date: new Date()
@@ -187,7 +187,7 @@ const UploadFile = async (req, res) => {
   const file = req.file;
   const sessionId = req.body.sessionId;
 
-  console.log("Get this data ::",file,sessionId)
+  console.log("Get this data ::", file, sessionId)
 
   if (!file) {
     return res.status(400).json({ error: 'No file uploaded' });
@@ -214,7 +214,7 @@ const UploadFile = async (req, res) => {
     });
     const uploadedFileName = file.originalname;
     let session = await ChatSession.findOne({ session_id: sessionId, user_id: userId });
-    
+
     if (session) {
       session.uploadedFileName = uploadedFileName;
       await session.save();
@@ -232,7 +232,7 @@ const UploadFile = async (req, res) => {
       });
       await newSession.save();
     }
-    
+
     return res.status(200).json(response.data);
 
   } catch (error) {
@@ -250,11 +250,11 @@ const UploadFile = async (req, res) => {
 };
 
 module.exports = {
-    handleTopicIntro,
-    handleFollowUp,
-    startSession,
-    SuggestQuery,
-    LiveVoiceChat,
-    NewTopic,
-    UploadFile
+  handleTopicIntro,
+  handleFollowUp,
+  startSession,
+  SuggestQuery,
+  LiveVoiceChat,
+  NewTopic,
+  UploadFile
 };
